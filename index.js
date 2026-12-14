@@ -91,12 +91,25 @@ function colophon() {
 
 function skyLine() { return nextSkyDays(state.plotDate).map(formatSkyDay).join(' · '); }
 
+// The cap height actually used: the chosen one, made smaller if either line would not fit its
+// half of the closed face with LETTER_MARGIN_MM to spare on each side.
+const LETTER_MARGIN_MM = 12;
+function effectiveCapMm() {
+    const room = (L.c2 - L.c1) / 2 - 2 * LETTER_MARGIN_MM;
+    let cap = lettering.capMm;
+    for (const text of [skyLine(), colophon()]) {
+        const w = textWidthMm(letterFont, text, cap);
+        if (w > room) cap = cap * room / w;
+    }
+    return cap;
+}
+
 // Lettering laid out on the closed object (reads upright there), carried to the back of its wing.
 function letteringStrokes() {
-    const out = [], baseline = L.H - 12;
+    const out = [], baseline = L.H - 12, cap = effectiveCapMm();
     const lines = [['left', L.c1, skyLine()], ['right', L.c2, colophon()]];
     for (const [wing, c, text] of lines) {
-        for (const st of layoutText(letterFont, text, lettering.capMm, closedHalfCentre(wing), baseline)) {
+        for (const st of layoutText(letterFont, text, cap, closedHalfCentre(wing), baseline)) {
             out.push(st.map(p => { const b = backFromClosed(p, c, L.H); return { x: b.x + backOffset.dx, y: b.y + backOffset.dy }; }));
         }
     }
@@ -133,6 +146,7 @@ function regenerate(newSeed) {
     runGround(MOMENTS);
     state.inside = computeInside();
     renderAll();
+    updateCapLabel();
 }
 
 function wobblePts(pts) {
@@ -282,7 +296,7 @@ function syncControlButtons() {
     for (const d of CONTROL_DEFS) if (ctrlButtons[d.key]) ctrlButtons[d.key].value = String(ui[d.key]);
     const f = document.getElementById('letterFont'); if (f) f.value = lettering.font;
     const c = document.getElementById('letterCap'); if (c) c.value = String(lettering.capMm);
-    const cv = document.getElementById('letterCapVal'); if (cv) cv.textContent = lettering.capMm.toFixed(1) + ' mm';
+    updateCapLabel();
 }
 
 function randomizeAll() {
@@ -299,6 +313,15 @@ function makeRow(label, control) {
     lab.textContent = label;
     row.append(lab, control);
     return row;
+}
+
+// "2.5 mm", or "4.0 → 2.2 mm" when the lines had to be made smaller to fit.
+function updateCapLabel() {
+    const el = document.getElementById('letterCapVal');
+    if (!el) return;
+    const eff = state.inside ? effectiveCapMm() : lettering.capMm;
+    el.textContent = Math.abs(eff - lettering.capMm) < 0.05 ? `${lettering.capMm.toFixed(1)} mm` : `${lettering.capMm.toFixed(1)} → ${eff.toFixed(1)} mm`;
+    el.title = Math.abs(eff - lettering.capMm) < 0.05 ? '' : 'Made smaller so the lines fit the closed face';
 }
 
 function sectionLabel(text) {
@@ -347,7 +370,7 @@ function setupControls() {
     const capVal = document.createElement('span');
     capVal.id = 'letterCapVal';
     capVal.className = 'range-val';
-    cap.addEventListener('input', () => { lettering.capMm = +cap.value; capVal.textContent = lettering.capMm.toFixed(1) + ' mm'; renderAll(); });
+    cap.addEventListener('input', () => { lettering.capMm = +cap.value; updateCapLabel(); renderAll(); });
     capWrap.append(cap, capVal);
     panel.append(makeRow('Cap height', capWrap));
     // registration

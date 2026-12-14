@@ -117,3 +117,15 @@ function layoutText(font, text, capMm, cx, baselineY) {
     const shift = cx - (penX * k) / 2;
     return raw.map(st => st.map(p => ({ x: p.x + shift, y: p.y })));
 }
+
+// Width in mm of a line of text at a cap height (same advances as layoutText).
+function textWidthMm(font, text, capMm) {
+    if (!font) return 0;
+    const k = capMm / font.capH;
+    let w = 0;
+    for (const ch of text) {
+        const g = font.glyphs[ch];
+        w += g ? g.adv : (ch === '·' ? font.defaultAdv * 0.6 : font.defaultAdv);
+    }
+    return w * k;
+}
