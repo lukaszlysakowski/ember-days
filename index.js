@@ -226,7 +226,7 @@ function svgDoc(blackPaths, redPaths, label) {
 }
 
 // side: 'inside' | 'outside'
-function buildSVG(side) {
+function buildSVG(side = currentSide() || 'inside') {   // no side given: the one in view
     if (side === 'outside') {
         const out = outsideStrokes();
         return svgDoc(out.black.map(pathD), out.red.map(pathD), `${colophon()} · outside`);
